@@ -3,6 +3,7 @@ package nl.enjarai.recursiveresources.gui;
 import com.google.common.collect.Lists;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.pack.PackListWidget;
 import net.minecraft.client.gui.screen.pack.PackListWidget.ResourcePackEntry;
@@ -57,7 +58,7 @@ public class ResourcePackFolderEntry extends ResourcePackEntry {
     }
 
     public ResourcePackFolderEntry(MinecraftClient client, PackListWidget availablePacks, PackListWidget selectedList, FolderedResourcePackScreen ownerScreen, Path folder, @Nullable Path rootFolder, boolean isUp, FolderMeta meta) {
-        super(
+        availablePacks.super(
                 client, availablePacks,
                 new FolderPack(
                         meta.errored() ? ERRORED_NAME : Text.of(isUp ? UP_TEXT : String.valueOf(folder.getFileName())),
@@ -76,8 +77,8 @@ public class ResourcePackFolderEntry extends ResourcePackEntry {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        double relativeMouseX = mouseX - (double) widget.getRowLeft();
+    public boolean mouseClicked(Click click, boolean button) {
+        double relativeMouseX = click.x() - (double) widget.getRowLeft();
         if (relativeMouseX <= 32.0D) {
             if(getChildren().isEmpty()) {
                 disableChildren();
@@ -94,12 +95,15 @@ public class ResourcePackFolderEntry extends ResourcePackEntry {
     }
 
     @Override
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
         if (pack instanceof FolderPack folderPack) {
             folderPack.setHovered(hovered);
         }
 
-        super.render(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, hovered, tickDelta);
+        super.render(context, mouseX, mouseY, hovered, tickDelta);
+
+        int x = this.getX();
+        int y = this.getY();
 
         if (hovered) {
             context.fill(x, y, x + 32, y + 32, 0xa0909090);
@@ -119,9 +123,9 @@ public class ResourcePackFolderEntry extends ResourcePackEntry {
     }
 
     public void disableChildren() {
-        for (ResourcePackEntry entry : Lists.reverse(List.copyOf(this.selectedList.children()))) {
-            if (this.meta.containsEntry(entry, this.folder) && entry.pack.canBeDisabled()) {
-                entry.pack.disable();
+        for (var entry : Lists.reverse(List.copyOf(this.selectedList.children()))) {
+            if (entry instanceof ResourcePackEntry resourcePackEntry && this.meta.containsEntry(resourcePackEntry, this.folder) && resourcePackEntry.pack.canBeDisabled()) {
+                resourcePackEntry.pack.disable();
             }
         }
     }
@@ -133,8 +137,9 @@ public class ResourcePackFolderEntry extends ResourcePackEntry {
     private List<ResourcePackEntry> resolveChildren() {
         return widget.children().stream()
                 .filter(entry -> !(entry instanceof ResourcePackFolderEntry))
-                .filter(entry -> meta.containsEntry(entry, folder))
-                .sorted(Comparator.comparingInt(entry -> meta.sortEntry((ResourcePackEntry) entry, folder)).reversed())
+                .filter(entry -> entry instanceof ResourcePackEntry && meta.containsEntry((ResourcePackEntry) entry, folder))
+                .map(entry -> (ResourcePackEntry) entry)
+                .sorted(Comparator.comparingInt((ResourcePackEntry entry) -> meta.sortEntry(entry, folder)).reversed())
                 .toList();
     }
 }

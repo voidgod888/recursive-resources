@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.pack.PackListWidget;
 import net.minecraft.client.gui.screen.pack.PackListWidget.ResourcePackEntry;
 import net.minecraft.client.gui.screen.pack.PackScreen;
+import net.minecraft.client.gui.screen.pack.ResourcePackOrganizer;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -42,7 +43,7 @@ public class FolderedResourcePackScreen extends PackScreen {
     protected final MinecraftClient client = MinecraftClient.getInstance();
     protected final Screen parent;
 
-    private final ResourcePackListProcessor listProcessor = new ResourcePackListProcessor(this::refresh);
+    private final ResourcePackListProcessor listProcessor = new ResourcePackListProcessor(this::refreshList);
     private Comparator<ResourcePackEntry> currentSorter;
 
     private PackListWidget originalAvailablePacks;
@@ -77,7 +78,7 @@ public class FolderedResourcePackScreen extends PackScreen {
                     folderView = !folderView;
                     btn.setMessage(folderView ? VIEW_FOLDER : VIEW_FLAT);
                     
-                    refresh();
+                    refreshList();
                     customAvailablePacks.setScrollY(0.0);
                 })
                 .dimensions(ButtonWidget.DEFAULT_WIDTH, ButtonWidget.DEFAULT_HEIGHT, ButtonWidget.DEFAULT_WIDTH, ButtonWidget.DEFAULT_HEIGHT)
@@ -99,9 +100,9 @@ public class FolderedResourcePackScreen extends PackScreen {
         remove(originalAvailablePacks);
         // Make the title of the available packs selector clickable to load all packs
         ((FolderedPackListWidget) customAvailablePacks).recursiveresources$setTitleClickable(AVAILABLE_PACKS_TITLE_HOVER, null, () -> {
-            for (ResourcePackEntry entry : Lists.reverse(List.copyOf(availablePackList.children()))) {
-                if (entry.pack.canBeEnabled()) {
-                    entry.pack.enable();
+            for (var entry : Lists.reverse(List.copyOf(availablePackList.children()))) {
+                if (entry instanceof ResourcePackEntry resourcePackEntry && resourcePackEntry.pack.canBeEnabled()) {
+                    resourcePackEntry.pack.enable();
                 }
             }
         });
@@ -115,9 +116,9 @@ public class FolderedResourcePackScreen extends PackScreen {
 
         // Also make the selected packs title clickable to unload them
         ((FolderedPackListWidget) customSelectedPacks).recursiveresources$setTitleClickable(SELECTED_PACKS_TITLE_HOVER, null, () -> {
-            for (ResourcePackEntry entry : Lists.reverse(List.copyOf(customSelectedPacks.children()))) {
-                if ((this.currentFolderMeta.containsEntry(entry, this.currentFolder) || currentFolder.equals(ROOT_FOLDER)) && entry.pack.canBeDisabled()) {
-                    entry.pack.disable();
+            for (var entry : Lists.reverse(List.copyOf(customSelectedPacks.children()))) {
+                if (entry instanceof ResourcePackEntry resourcePackEntry && (this.currentFolderMeta.containsEntry(resourcePackEntry, this.currentFolder) || currentFolder.equals(ROOT_FOLDER)) && resourcePackEntry.pack.canBeDisabled()) {
+                    resourcePackEntry.pack.disable();
                 }
             }
         });
@@ -179,9 +180,8 @@ public class FolderedResourcePackScreen extends PackScreen {
                 .findFirst();
     }
 
-    @Override
-    public void updatePackLists() {
-        super.updatePackLists();
+    public void refreshList() {
+        super.refresh();
         if (customAvailablePacks != null) {
             onFiltersUpdated();
         }
@@ -240,7 +240,7 @@ public class FolderedResourcePackScreen extends PackScreen {
             }
         }
 
-        listProcessor.apply(customAvailablePacks.children().stream().toList(), folders, customAvailablePacks.children());
+        listProcessor.apply(customAvailablePacks.children().stream().map(entry -> (ResourcePackEntry) entry).toList(), folders, (List<ResourcePackEntry>) (Object) customAvailablePacks.children());
 
         // filter out all entries that aren't in the current folder
         if (folderView) {
@@ -251,7 +251,7 @@ public class FolderedResourcePackScreen extends PackScreen {
                 }
 
                 // if it's a pack, we can use the foldermeta to check if it should be shown
-                return currentFolderMeta.containsEntry(entry, currentFolder);
+                return entry instanceof ResourcePackEntry resourcePackEntry && currentFolderMeta.containsEntry(resourcePackEntry, currentFolder);
             }).toList();
 
             customAvailablePacks.children().clear();
@@ -264,7 +264,7 @@ public class FolderedResourcePackScreen extends PackScreen {
     public void moveToFolder(Path folder) {
         currentFolder = folder;
         currentFolderMeta = FolderMeta.loadMetaFile(roots, currentFolder);
-        refresh();
+        refreshList();
         customAvailablePacks.setScrollY(0.0);
     }
 
