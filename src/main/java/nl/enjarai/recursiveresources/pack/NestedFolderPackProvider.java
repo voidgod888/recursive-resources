@@ -8,6 +8,8 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -35,15 +37,27 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
             return;
         }
 
-        File[] zipFiles = folder.listFiles(file -> file.isFile() && file.getName().endsWith(".zip"));
+        File[] files = folder.listFiles();
+        if (files == null) return;
 
-        for (File zipFile : ResourcePackUtils.wrap(zipFiles)) {
+        // Separate files and folders to process them in the correct order:
+        // zips first, then nested folders.
+        List<File> zipFiles = new ArrayList<>();
+        List<File> nestedFolders = new ArrayList<>();
+
+        for (File file : files) {
+            if (file.isFile() && file.getName().endsWith(".zip")) {
+                zipFiles.add(file);
+            } else if (file.isDirectory()) {
+                nestedFolders.add(file);
+            }
+        }
+
+        for (File zipFile : zipFiles) {
             addPack(zipFile, profileAdder);
         }
 
-        File[] nestedFolders = folder.listFiles(File::isDirectory);
-
-        for (File nestedFolder : ResourcePackUtils.wrap(nestedFolders)) {
+        for (File nestedFolder : nestedFolders) {
             processFolder(nestedFolder, profileAdder);
         }
     }
