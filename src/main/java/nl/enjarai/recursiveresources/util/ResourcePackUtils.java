@@ -66,6 +66,6 @@ public class ResourcePackUtils {
 
     public static boolean isChildOfFolder(Path folder, ResourcePack pack) {
         var packFolder = determinePackFolder(pack);
-        return packFolder != null && packFolder.toAbsolutePath().startsWith(folder.toAbsolutePath());
+        return packFolder != null && packFolder.toAbsolutePath().normalize().startsWith(folder.toAbsolutePath().normalize());
     }
 }
