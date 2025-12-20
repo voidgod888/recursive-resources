@@ -6,6 +6,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.StatsScreen;
 import net.minecraft.client.gui.screen.pack.PackListWidget;
 import net.minecraft.client.gui.screen.pack.PackScreen;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.widget.EntryListWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
@@ -81,11 +82,11 @@ public abstract class PackListWidgetMixin extends EntryListWidgetMixin implement
      * */
     @SuppressWarnings("all") // Fix Inaccessible for javadocs
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean bl = super.mouseClicked(mouseX, mouseY, button);
+    public boolean mouseClicked(Click click, boolean button) {
+        boolean bl = super.mouseClicked(click, button);
         return bl || this.clickedHeader(
-            (int) (mouseX - ((double) this.getX() + (double) this.width / 2.0 - (double) this.getRowWidth() / 2.0)),
-            (int) (mouseY - (double) this.getY()) + (int) this.getScrollY() - 4
+            (int) (click.x() - ((double) this.getX() + (double) this.width / 2.0 - (double) this.getRowWidth() / 2.0)),
+            (int) (click.y() - (double) this.getY()) + (int) this.getScrollY() - 4
         );
     }
     
