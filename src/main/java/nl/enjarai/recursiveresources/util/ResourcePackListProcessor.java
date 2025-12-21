@@ -6,7 +6,6 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -99,6 +98,7 @@ public class ResourcePackListProcessor {
     }
 
     private boolean checkFilter(String entryText) {
-        return textFilter == null || entryText.equals(ResourcePackFolderEntry.UP_TEXT) || textFilter.matcher(entryText.toLowerCase(Locale.ENGLISH)).find();
+        // textFilter is compiled with Pattern.CASE_INSENSITIVE, so explicit toLowerCase is redundant and wasteful
+        return textFilter == null || entryText.equals(ResourcePackFolderEntry.UP_TEXT) || textFilter.matcher(entryText).find();
     }
 }
