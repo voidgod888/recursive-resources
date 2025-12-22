@@ -4,7 +4,6 @@ import net.minecraft.resource.*;
 import net.minecraft.resource.ResourcePackProfile.InsertionPosition;
 import net.minecraft.text.Text;
 import nl.enjarai.recursiveresources.util.ResourcePackUtils;
-import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -15,10 +14,12 @@ import java.util.function.Consumer;
 
 public class NestedFolderPackProvider implements ResourcePackProvider {
     protected File root;
+    protected Path rootPath;
     protected int rootLength;
 
     public NestedFolderPackProvider(File root) {
         this.root = root;
+        this.rootPath = root.toPath();
         this.rootLength = root.getAbsolutePath().length();
     }
 
@@ -42,19 +43,20 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
 
         // Separate files and folders to process them in the correct order:
         // zips first, then nested folders.
-        List<File> zipFiles = new ArrayList<>();
         List<File> nestedFolders = new ArrayList<>();
 
         for (File file : files) {
-            if (file.isFile() && file.getName().endsWith(".zip")) {
-                zipFiles.add(file);
-            } else if (file.isDirectory()) {
+            // Check name first to avoid unnecessary I/O (stat call)
+            if (file.getName().endsWith(".zip")) {
+                if (file.isFile()) {
+                    addPack(file, profileAdder);
+                    continue;
+                }
+            }
+
+            if (file.isDirectory()) {
                 nestedFolders.add(file);
             }
-        }
-
-        for (File zipFile : zipFiles) {
-            addPack(zipFile, profileAdder);
         }
 
         for (File nestedFolder : nestedFolders) {
@@ -64,11 +66,13 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
 
     public void addPack(File fileOrFolder, Consumer<ResourcePackProfile> profileAdder) {
         String displayName = fileOrFolder.getName();
-        String name = "file/" + StringUtils.removeStart(
-                fileOrFolder.getAbsolutePath().substring(rootLength).replace('\\', '/'), "/");
-        ResourcePackProfile info;
-        Path rootPath = root.toPath();
+
+        // Use Path API for cleaner and potentially faster path relativization
         Path filePath = rootPath.relativize(fileOrFolder.toPath());
+        String name = "file/" + filePath.toString().replace('\\', '/');
+
+        ResourcePackProfile info;
+        // rootPath is cached in the field, reused here
         FolderedPackSource packSource = new FolderedPackSource(rootPath, filePath);
 
         if (fileOrFolder.isDirectory()) {
