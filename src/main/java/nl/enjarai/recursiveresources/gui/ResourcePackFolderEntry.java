@@ -48,9 +48,10 @@ public class ResourcePackFolderEntry extends ResourcePackEntry {
                 for (var root : roots) {
                     var iconFile = root
                             .resolve(folder)
-                            .resolve(iconPath);
+                            .resolve(iconPath)
+                            .normalize();
 
-                    if (Files.exists(iconFile)) return iconFile;
+                    if (iconFile.toAbsolutePath().startsWith(root.toAbsolutePath().normalize()) && Files.exists(iconFile)) return iconFile;
                 }
             }
             return null;
