@@ -4,7 +4,6 @@ import net.minecraft.resource.*;
 import net.minecraft.resource.ResourcePackProfile.InsertionPosition;
 import net.minecraft.text.Text;
 import nl.enjarai.recursiveresources.util.ResourcePackUtils;
-import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -15,11 +14,11 @@ import java.util.function.Consumer;
 
 public class NestedFolderPackProvider implements ResourcePackProvider {
     protected File root;
-    protected int rootLength;
+    protected Path rootPath;
 
     public NestedFolderPackProvider(File root) {
         this.root = root;
-        this.rootLength = root.getAbsolutePath().length();
+        this.rootPath = root.toPath();
     }
 
     @Override
@@ -42,19 +41,14 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
 
         // Separate files and folders to process them in the correct order:
         // zips first, then nested folders.
-        List<File> zipFiles = new ArrayList<>();
         List<File> nestedFolders = new ArrayList<>();
 
         for (File file : files) {
             if (file.isFile() && file.getName().endsWith(".zip")) {
-                zipFiles.add(file);
+                addPack(file, profileAdder);
             } else if (file.isDirectory()) {
                 nestedFolders.add(file);
             }
-        }
-
-        for (File zipFile : zipFiles) {
-            addPack(zipFile, profileAdder);
         }
 
         for (File nestedFolder : nestedFolders) {
@@ -64,11 +58,9 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
 
     public void addPack(File fileOrFolder, Consumer<ResourcePackProfile> profileAdder) {
         String displayName = fileOrFolder.getName();
-        String name = "file/" + StringUtils.removeStart(
-                fileOrFolder.getAbsolutePath().substring(rootLength).replace('\\', '/'), "/");
-        ResourcePackProfile info;
-        Path rootPath = root.toPath();
         Path filePath = rootPath.relativize(fileOrFolder.toPath());
+        String name = "file/" + filePath.toString().replace('\\', '/');
+        ResourcePackProfile info;
         FolderedPackSource packSource = new FolderedPackSource(rootPath, filePath);
 
         if (fileOrFolder.isDirectory()) {
