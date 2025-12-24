@@ -20,7 +20,7 @@ public class ExternalNestedFolderPackProvider extends NestedFolderPackProvider {
         Path path = pathSupplier.get();
         if (path == null) return;
         root = path.toFile();
-        rootLength = root.getAbsolutePath().length();
+        rootPath = root.toPath();
 
         super.register(profileAdder);
     }
