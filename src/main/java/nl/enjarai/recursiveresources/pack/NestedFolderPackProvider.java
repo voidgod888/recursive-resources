@@ -7,7 +7,10 @@ import nl.enjarai.recursiveresources.util.ResourcePackUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -42,19 +45,24 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
 
         // Separate files and folders to process them in the correct order:
         // zips first, then nested folders.
-        List<File> zipFiles = new ArrayList<>();
+        // Optimized: Single pass using BasicFileAttributes to avoid double stat calls.
         List<File> nestedFolders = new ArrayList<>();
 
         for (File file : files) {
-            if (file.isFile() && file.getName().endsWith(".zip")) {
-                zipFiles.add(file);
-            } else if (file.isDirectory()) {
+            BasicFileAttributes attrs;
+            try {
+                attrs = Files.readAttributes(file.toPath(), BasicFileAttributes.class);
+            } catch (IOException e) {
+                continue;
+            }
+
+            if (attrs.isRegularFile()) {
+                if (file.getName().endsWith(".zip")) {
+                    addPack(file, profileAdder);
+                }
+            } else if (attrs.isDirectory()) {
                 nestedFolders.add(file);
             }
-        }
-
-        for (File zipFile : zipFiles) {
-            addPack(zipFile, profileAdder);
         }
 
         for (File nestedFolder : nestedFolders) {
