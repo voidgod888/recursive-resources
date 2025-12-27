@@ -43,14 +43,15 @@ public class ResourcePackFolderEntry extends ResourcePackEntry {
     private static Function<Path, Path> getIconFileResolver(List<Path> roots, Path folder) {
         return iconPath -> {
             if (iconPath.isAbsolute()) {
-                return iconPath;
+                return null;
             } else {
                 for (var root : roots) {
-                    var iconFile = root
-                            .resolve(folder)
-                            .resolve(iconPath);
+                    var folderPath = root.resolve(folder);
+                    var iconFile = folderPath
+                            .resolve(iconPath)
+                            .normalize();
 
-                    if (Files.exists(iconFile)) return iconFile;
+                    if (iconFile.startsWith(folderPath) && Files.exists(iconFile)) return iconFile;
                 }
             }
             return null;
