@@ -7,81 +7,92 @@ import nl.enjarai.recursiveresources.util.ResourcePackUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 public class NestedFolderPackProvider implements ResourcePackProvider {
     protected File root;
     protected int rootLength;
+    protected Path rootPath;
 
     public NestedFolderPackProvider(File root) {
         this.root = root;
         this.rootLength = root.getAbsolutePath().length();
+        this.rootPath = root.toPath();
     }
 
     @Override
     public void register(Consumer<ResourcePackProfile> profileAdder) {
-        File[] folders = root.listFiles(ResourcePackUtils::isFolderButNotFolderBasedPack);
-
-        for (File folder : ResourcePackUtils.wrap(folders)) {
-            processFolder(folder, profileAdder);
+        try (Stream<Path> stream = Files.list(rootPath)) {
+            stream.filter(ResourcePackUtils::isFolderButNotFolderBasedPack)
+                    .forEach(folder -> processFolder(folder, profileAdder));
+        } catch (IOException e) {
+            // Ignore, similar to listFiles returning null
         }
     }
 
     public void processFolder(File folder, Consumer<ResourcePackProfile> profileAdder) {
+        processFolder(folder.toPath(), profileAdder);
+    }
+
+    public void processFolder(Path folder, Consumer<ResourcePackProfile> profileAdder) {
         if (ResourcePackUtils.isFolderBasedPack(folder)) {
             addPack(folder, profileAdder);
             return;
         }
 
-        File[] files = folder.listFiles();
-        if (files == null) return;
+        List<Path> zipFiles = new ArrayList<>();
+        List<Path> nestedFolders = new ArrayList<>();
 
-        // Separate files and folders to process them in the correct order:
-        // zips first, then nested folders.
-        List<File> zipFiles = new ArrayList<>();
-        List<File> nestedFolders = new ArrayList<>();
-
-        for (File file : files) {
-            if (file.isFile() && file.getName().endsWith(".zip")) {
-                zipFiles.add(file);
-            } else if (file.isDirectory()) {
-                nestedFolders.add(file);
-            }
+        try (Stream<Path> stream = Files.list(folder)) {
+            stream.forEach(path -> {
+                if (Files.isRegularFile(path) && path.getFileName().toString().endsWith(".zip")) {
+                    zipFiles.add(path);
+                } else if (Files.isDirectory(path)) {
+                    nestedFolders.add(path);
+                }
+            });
+        } catch (IOException e) {
+            return;
         }
 
-        for (File zipFile : zipFiles) {
+        for (Path zipFile : zipFiles) {
             addPack(zipFile, profileAdder);
         }
 
-        for (File nestedFolder : nestedFolders) {
+        for (Path nestedFolder : nestedFolders) {
             processFolder(nestedFolder, profileAdder);
         }
     }
 
     public void addPack(File fileOrFolder, Consumer<ResourcePackProfile> profileAdder) {
-        String displayName = fileOrFolder.getName();
-        String name = "file/" + StringUtils.removeStart(
-                fileOrFolder.getAbsolutePath().substring(rootLength).replace('\\', '/'), "/");
+        addPack(fileOrFolder.toPath(), profileAdder);
+    }
+
+    public void addPack(Path fileOrFolder, Consumer<ResourcePackProfile> profileAdder) {
+        String displayName = fileOrFolder.getFileName().toString();
+        String name = "file/" + rootPath.relativize(fileOrFolder).toString().replace('\\', '/');
         ResourcePackProfile info;
-        Path rootPath = root.toPath();
-        Path filePath = rootPath.relativize(fileOrFolder.toPath());
+        Path filePath = rootPath.relativize(fileOrFolder);
         FolderedPackSource packSource = new FolderedPackSource(rootPath, filePath);
 
-        if (fileOrFolder.isDirectory()) {
+        if (Files.isDirectory(fileOrFolder)) {
             info = ResourcePackProfile.create(
                     new ResourcePackInfo(name, Text.literal(displayName), ResourcePackSource.NONE, Optional.empty()),
-                    new DirectoryResourcePack.DirectoryBackedFactory(fileOrFolder.toPath()),
+                    new DirectoryResourcePack.DirectoryBackedFactory(fileOrFolder),
                     ResourceType.CLIENT_RESOURCES,
                     new ResourcePackPosition(false, InsertionPosition.TOP, false)
             );
         } else {
             info = ResourcePackProfile.create(
                     new ResourcePackInfo(name, Text.literal(displayName), ResourcePackSource.NONE, Optional.empty()),
-                    new ZipResourcePack.ZipBackedFactory(fileOrFolder),
+                    new ZipResourcePack.ZipBackedFactory(fileOrFolder.toFile()),
                     ResourceType.CLIENT_RESOURCES,
                     new ResourcePackPosition(false, InsertionPosition.TOP, false)
             );
