@@ -7,6 +7,7 @@ import nl.enjarai.recursiveresources.util.ResourcePackUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,9 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
     }
 
     public void processFolder(File folder, Consumer<ResourcePackProfile> profileAdder) {
+        // [SENTINEL] Security: Block symlinks to prevent path traversal and infinite recursion
+        if (Files.isSymbolicLink(folder.toPath())) return;
+
         if (ResourcePackUtils.isFolderBasedPack(folder)) {
             addPack(folder, profileAdder);
             return;
@@ -46,6 +50,9 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
         List<File> nestedFolders = new ArrayList<>();
 
         for (File file : files) {
+            // [SENTINEL] Security: Block symlinks to prevent path traversal
+            if (Files.isSymbolicLink(file.toPath())) continue;
+
             if (file.isFile() && file.getName().endsWith(".zip")) {
                 zipFiles.add(file);
             } else if (file.isDirectory()) {
