@@ -7,8 +7,12 @@ import nl.enjarai.recursiveresources.util.ResourcePackUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
-import java.nio.file.Path;
+import java.io.IOException;
+import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -32,32 +36,60 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
     }
 
     public void processFolder(File folder, Consumer<ResourcePackProfile> profileAdder) {
-        if (ResourcePackUtils.isFolderBasedPack(folder)) {
-            addPack(folder, profileAdder);
+        processFolder(folder.toPath(), profileAdder);
+    }
+
+    public void processFolder(Path folder, Consumer<ResourcePackProfile> profileAdder) {
+        // Optimization: Use Files.walkFileTree with depth 1 to list files and get attributes in one go.
+        // This avoids separate stat calls for isDirectory() and checks pack.mcmeta existence within the stream.
+
+        final boolean[] isPack = {false};
+        List<Path> nestedFolders = new ArrayList<>();
+        List<Path> zipFiles = new ArrayList<>();
+
+        try {
+            Files.walkFileTree(folder, Collections.emptySet(), 1, new SimpleFileVisitor<Path>() {
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                    String fileName = file.getFileName().toString();
+                    if (fileName.equals("pack.mcmeta")) {
+                         isPack[0] = true;
+                         return FileVisitResult.TERMINATE;
+                    }
+                    if (fileName.endsWith(".zip")) {
+                        zipFiles.add(file);
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                    if (dir.equals(folder)) return FileVisitResult.CONTINUE;
+                    nestedFolders.add(dir);
+                    return FileVisitResult.SKIP_SUBTREE; // Don't descend automatically
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException exc) throws IOException {
+                    // Ignore access errors
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+             // If we can't list the directory, we just abort processing this folder
+             return;
+        }
+
+        if (isPack[0]) {
+            addPack(folder.toFile(), profileAdder);
             return;
         }
 
-        File[] files = folder.listFiles();
-        if (files == null) return;
-
-        // Separate files and folders to process them in the correct order:
-        // zips first, then nested folders.
-        List<File> zipFiles = new ArrayList<>();
-        List<File> nestedFolders = new ArrayList<>();
-
-        for (File file : files) {
-            if (file.isFile() && file.getName().endsWith(".zip")) {
-                zipFiles.add(file);
-            } else if (file.isDirectory()) {
-                nestedFolders.add(file);
-            }
+        for (Path zipFile : zipFiles) {
+            addPack(zipFile.toFile(), profileAdder);
         }
 
-        for (File zipFile : zipFiles) {
-            addPack(zipFile, profileAdder);
-        }
-
-        for (File nestedFolder : nestedFolders) {
+        for (Path nestedFolder : nestedFolders) {
             processFolder(nestedFolder, profileAdder);
         }
     }
