@@ -7,6 +7,7 @@ import nl.enjarai.recursiveresources.util.ResourcePackUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,7 +50,9 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
             if (file.isFile() && file.getName().endsWith(".zip")) {
                 zipFiles.add(file);
             } else if (file.isDirectory()) {
-                nestedFolders.add(file);
+                if (!Files.isSymbolicLink(file.toPath())) {
+                    nestedFolders.add(file);
+                }
             }
         }
 
