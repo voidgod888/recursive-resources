@@ -27,7 +27,7 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
         File[] folders = root.listFiles(ResourcePackUtils::isFolderButNotFolderBasedPack);
 
         for (File folder : ResourcePackUtils.wrap(folders)) {
-            processFolder(folder, profileAdder);
+            scanFolderContents(folder, profileAdder);
         }
     }
 
@@ -37,6 +37,10 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
             return;
         }
 
+        scanFolderContents(folder, profileAdder);
+    }
+
+    private void scanFolderContents(File folder, Consumer<ResourcePackProfile> profileAdder) {
         File[] files = folder.listFiles();
         if (files == null) return;
 
@@ -69,6 +73,7 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
         ResourcePackProfile info;
         Path rootPath = root.toPath();
         Path filePath = rootPath.relativize(fileOrFolder.toPath());
+
         FolderedPackSource packSource = new FolderedPackSource(rootPath, filePath);
 
         if (fileOrFolder.isDirectory()) {
