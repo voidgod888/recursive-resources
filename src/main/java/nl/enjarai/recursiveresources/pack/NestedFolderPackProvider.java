@@ -16,10 +16,19 @@ import java.util.function.Consumer;
 public class NestedFolderPackProvider implements ResourcePackProvider {
     protected File root;
     protected int rootLength;
+    protected final Path rootPath;
 
     public NestedFolderPackProvider(File root) {
         this.root = root;
         this.rootLength = root.getAbsolutePath().length();
+        Path calculatedRootPath;
+        try {
+            calculatedRootPath = root.toPath().toRealPath();
+        } catch (java.io.IOException e) {
+            // Fallback to absolute path if real path cannot be determined (unlikely for root)
+            calculatedRootPath = root.toPath().toAbsolutePath();
+        }
+        this.rootPath = calculatedRootPath;
     }
 
     @Override
@@ -32,6 +41,16 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
     }
 
     public void processFolder(File folder, Consumer<ResourcePackProfile> profileAdder) {
+        // Security check: ensure we don't follow symlinks out of the root
+        try {
+            if (!folder.toPath().toRealPath().startsWith(rootPath)) {
+                return;
+            }
+        } catch (java.io.IOException e) {
+            nl.enjarai.recursiveresources.RecursiveResources.LOGGER.error("Failed to resolve canonical path for " + folder, e);
+            return;
+        }
+
         if (ResourcePackUtils.isFolderBasedPack(folder)) {
             addPack(folder, profileAdder);
             return;
