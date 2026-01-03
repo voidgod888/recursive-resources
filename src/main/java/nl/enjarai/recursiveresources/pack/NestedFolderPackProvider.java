@@ -24,10 +24,13 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
 
     @Override
     public void register(Consumer<ResourcePackProfile> profileAdder) {
-        File[] folders = root.listFiles(ResourcePackUtils::isFolderButNotFolderBasedPack);
+        File[] files = root.listFiles();
+        if (files == null) return;
 
-        for (File folder : ResourcePackUtils.wrap(folders)) {
-            processFolder(folder, profileAdder);
+        for (File file : files) {
+            if (file.isDirectory() && !ResourcePackUtils.isFolderBasedPack(file)) {
+                processFolderContents(file, profileAdder);
+            }
         }
     }
 
@@ -36,7 +39,10 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
             addPack(folder, profileAdder);
             return;
         }
+        processFolderContents(folder, profileAdder);
+    }
 
+    private void processFolderContents(File folder, Consumer<ResourcePackProfile> profileAdder) {
         File[] files = folder.listFiles();
         if (files == null) return;
 
