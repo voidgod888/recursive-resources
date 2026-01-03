@@ -6,11 +6,16 @@ import net.minecraft.text.Text;
 import nl.enjarai.recursiveresources.util.ResourcePackUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import nl.enjarai.recursiveresources.RecursiveResources;
+
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 public class NestedFolderPackProvider implements ResourcePackProvider {
@@ -26,12 +31,47 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
     public void register(Consumer<ResourcePackProfile> profileAdder) {
         File[] folders = root.listFiles(ResourcePackUtils::isFolderButNotFolderBasedPack);
 
-        for (File folder : ResourcePackUtils.wrap(folders)) {
-            processFolder(folder, profileAdder);
+        Set<Path> visited = new HashSet<>();
+        Path rootRealPath = null;
+        try {
+            rootRealPath = root.toPath().toRealPath();
+            // Add root to visited to prevent traversing back up to it if it's symlinked
+            visited.add(rootRealPath);
+        } catch (IOException e) {
+            RecursiveResources.LOGGER.error("Failed to resolve root path: " + root, e);
+        }
+
+        if (rootRealPath != null) {
+            for (File folder : ResourcePackUtils.wrap(folders)) {
+                processFolder(folder, profileAdder, visited, rootRealPath);
+            }
         }
     }
 
     public void processFolder(File folder, Consumer<ResourcePackProfile> profileAdder) {
+        try {
+            processFolder(folder, profileAdder, new HashSet<>(), root.toPath().toRealPath());
+        } catch (IOException e) {
+            RecursiveResources.LOGGER.error("Failed to resolve root path for single folder process: " + root, e);
+        }
+    }
+
+    protected void processFolder(File folder, Consumer<ResourcePackProfile> profileAdder, Set<Path> visited, Path rootRealPath) {
+        // Security: Prevent infinite recursion and path traversal
+        try {
+            Path realPath = folder.toPath().toRealPath();
+            if (!visited.add(realPath)) {
+                return; // Cycle detected
+            }
+            // Ensure we don't escape the root directory (defense in depth)
+            if (!realPath.startsWith(rootRealPath)) {
+                return; // Path escaped root
+            }
+        } catch (IOException e) {
+            RecursiveResources.LOGGER.error("Failed to resolve path: " + folder, e);
+            return;
+        }
+
         if (ResourcePackUtils.isFolderBasedPack(folder)) {
             addPack(folder, profileAdder);
             return;
@@ -58,7 +98,7 @@ public class NestedFolderPackProvider implements ResourcePackProvider {
         }
 
         for (File nestedFolder : nestedFolders) {
-            processFolder(nestedFolder, profileAdder);
+            processFolder(nestedFolder, profileAdder, visited, rootRealPath);
         }
     }
 
